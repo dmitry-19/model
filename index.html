@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8"/>
+<title>Active Ragdoll — RM IK</title>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<script src="https://cdn.babylonjs.com/havok/HavokPhysics_umd.js"></script>
+<script src="https://cdn.babylonjs.com/babylon.js"></script>
+<script src="https://cdn.babylonjs.com/loaders/babylonjs.loaders.js"></script>
+<style>
+:root{
+--bg:#0a0b12;--panel:rgba(12,14,22,.94);--line:#232a3a;--srf:#161b28;
+--txt:#c9d4e3;--dim:#76839a;--cy:#2fd3ee;--cy2:#0d7d95;--am:#ffb020;--gr:#3ee08b;--rd:#ff5470}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--txt);
+font:13px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+#c{position:absolute;inset:0;width:100%;height:100%;display:block;outline:none;touch-action:none}
+#ui{position:absolute;left:14px;top:14px;z-index:10;width:330px;max-height:calc(100vh - 28px);
+display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);
+border-radius:14px;box-shadow:0 18px 48px rgba(0,0,0,.6);backdrop-filter:blur(12px)}
+#ui .head{display:flex;align-items:center;gap:8px;padding:11px 13px;border-bottom:1px solid var(--line)}
+#ui .head .dot{width:9px;height:9px;border-radius:50%;background:var(--gr);box-shadow:0 0 8px var(--gr)}
+#ui .head b{flex:1;font-size:11px;letter-spacing:1.4px;text-transform:uppercase;color:var(--cy)}
+#ui .head span{font-size:10px;color:var(--dim)}
+#scroll{overflow-y:auto;padding:11px 13px}
+#scroll::-webkit-scrollbar{width:8px}
+#scroll::-webkit-scrollbar-track{background:transparent}
+#scroll::-webkit-scrollbar-thumb{background:linear-gradient(180deg,var(--cy),var(--cy2));border-radius:4px}
+#scroll::-webkit-scrollbar-thumb:hover{background:var(--cy)}
+#scroll{scrollbar-width:thin;scrollbar-color:var(--cy2) transparent}
+#status{font-size:11px;color:var(--am);word-break:break-word;margin-bottom:8px}
+#perfline{display:flex;justify-content:space-between;gap:8px;font:10.5px ui-monospace,Menlo,Consolas,monospace;
+color:var(--dim);background:var(--srf);border:1px solid var(--line);border-radius:8px;padding:6px 8px;margin-bottom:4px}
+#perfline #perf{color:var(--cy)}
+.blk{margin-top:10px;border-top:1px solid rgba(255,255,255,.06);padding-top:8px}
+.blk .t{font-size:10px;letter-spacing:1.1px;text-transform:uppercase;color:var(--dim);margin-bottom:6px}
+input[type=file]{width:100%;font-size:11px;color:var(--dim);background:var(--srf);
+border:1px dashed var(--line);border-radius:8px;padding:7px}
+input[type=file]::file-selector-button{background:linear-gradient(180deg,var(--cy),var(--cy2));
+color:#04222b;border:0;border-radius:6px;padding:4px 11px;margin-right:8px;cursor:pointer;
+font-weight:700;font-size:11px}
+.row{display:flex;gap:8px;align-items:center;margin-top:6px}
+.row label{flex:1;color:var(--txt);font-size:11.5px}
+.row input[type=range]{flex:1.6;accent-color:var(--cy)}
+.row span{width:40px;text-align:right;font:11px ui-monospace,monospace;color:var(--cy)}
+.grid{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}
+.chip{display:flex;align-items:center;gap:5px;font-size:11px;color:var(--txt);
+background:var(--srf);border:1px solid var(--line);border-radius:7px;padding:4px 8px;cursor:pointer;
+user-select:none;transition:border-color .15s,color .15s}
+.chip:hover{border-color:var(--cy);color:var(--cy)}
+.chip input{accent-color:var(--cy);width:13px;height:13px;margin:0}
+button{width:100%;background:var(--srf);color:var(--txt);border:1px solid var(--line);
+border-radius:8px;padding:6px 9px;cursor:pointer;font-size:11.5px;transition:.15s}
+button:hover{border-color:var(--cy);color:var(--cy)}
+button.pri{background:linear-gradient(180deg,var(--cy2),#0a5a6d);border-color:var(--cy2);color:#eafeff;font-weight:700}
+button.pri:hover{background:var(--cy2);color:#fff}
+.btns{display:flex;gap:5px;flex-wrap:wrap;margin-top:6px}
+.btns button{flex:1;min-width:64px;padding:6px 4px;font-size:11px}
+.hit{background:linear-gradient(180deg,#2a1620,#1a0d13);border-color:#3a1c28;color:#ffb3c0}
+.hit:hover{border-color:var(--rd);color:#fff;background:#3a1c28}
+details{margin-top:10px;border-top:1px solid rgba(255,255,255,.06);padding-top:8px}
+summary{cursor:pointer;font-size:10px;letter-spacing:1.1px;text-transform:uppercase;color:var(--dim);
+list-style:none;display:flex;justify-content:space-between;align-items:center}
+summary::-webkit-details-marker{display:none}
+summary::after{content:'▾';transition:.2s;color:var(--cy)}
+details[open] summary::after{transform:rotate(180deg)}
+summary:hover{color:var(--cy)}
+#hint{position:absolute;right:14px;bottom:12px;z-index:9;font-size:11px;color:var(--dim);
+background:rgba(12,14,22,.8);border:1px solid var(--line);border-radius:8px;padding:6px 10px}
+#hint b{color:var(--cy)}
+#chainStatus,#legStatus,#msInfo,#modeInfo,#lastlog{display:none}
+input[type=number]{width:100%;background:var(--srf);color:var(--txt);border:1px solid var(--line);
+border-radius:7px;padding:5px 8px;font-size:11.5px}
+input[type=number]:focus{outline:none;border-color:var(--cy)}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div id="ui">
+ <div class="head"><span class="dot" id="dgLed"></span><b>Active Ragdoll</b><span id="msInfo2">RM·IK</span></div>
+ <div id="scroll">
+
+  <div class="blk" style="border-top:none;padding-top:0;margin-top:0">
+   <input id="file" type="file" accept=".glb,.gltf"/>
+   <div id="status">Загрузите GLB / GLTF</div>
+   <div id="perfline"><span id="perf">—</span><span id="modeInfo">—</span></div>
+  </div>
+
+  <div class="blk">
+   <div class="t">Движение и мир</div>
+   <div class="row"><label>Скорость</label><input id="walkSpeed" type="range" min="0.5" max="8" step="0.1" value="3"/><span id="walkSpeedV">3.0</span></div>
+   <div class="row"><label>Гравитация</label><input id="gravity" type="range" min="0" max="20" step="0.1" value="9.81"/><span id="gravityV">9.81</span></div>
+   <div class="row"><label>Шар, м/с</label><input id="ballSpeed" type="number" value="16" min="8" max="40"/></div>
+   <div class="grid">
+    <label class="chip"><input id="showMesh" type="checkbox" checked/>Тело</label>
+    <label class="chip"><input id="rmVis" type="checkbox"/>RM</label>
+    <label class="chip"><input id="masterVis" type="checkbox"/>Master</label>
+    <label class="chip"><input id="showBoxes" type="checkbox"/>Коллайдеры</label>
+    <label class="chip"><input id="feetKin" type="checkbox" checked/>KIN</label>
+    <label class="chip"><input id="terrOn" type="checkbox" checked/>Полигон</label>
+   </div>
+  </div>
+
+  <div class="blk">
+   <div class="t">Управление</div>
+   <div class="btns">
+    <button id="snapBtn">⟲ Snap</button>
+    <button id="resetStatesBtn">🔄 Reset</button>
+    <button id="dieBtn" class="hit">💀 Die</button>
+    <button id="dumpBtn">📊 Dump</button>
+   </div>
+  </div>
+
+  <div class="blk">
+   <div class="t">Инструменты</div>
+   <div class="btns">
+    <button id="ballBtn">🔴 Шар</button>
+    <button id="batResetBtn">🥎 Бита</button>
+    <button id="stickBtn">🪵 Палка</button>
+   </div>
+  </div>
+
+  <div class="blk">
+   <div class="t">Удары</div>
+   <div class="btns">
+    <button class="hit" data-chain="chest" data-j="90">Грудь 90</button>
+    <button class="hit" data-chain="chest" data-j="320">Грудь 320</button>
+    <button class="hit" data-chain="head" data-j="90">Голова</button>
+    <button class="hit" data-chain="thigh_l" data-j="140">Нога</button>
+   </div>
+  </div>
+
+  <details>
+   <summary>Физика / мышцы</summary>
+   <div class="row"><label>PForce</label><input id="posForce" type="range" min="0" max="3" step="0.05" value="1"/><span id="posForceV">1.00</span></div>
+   <div class="row"><label>RotForce</label><input id="rotForce" type="range" min="0" max="3" step="0.05" value="1"/><span id="rotForceV">1.00</span></div>
+   <div class="row"><label>Damp</label><input id="damp" type="range" min="0" max="2" step="0.05" value="0.7"/><span id="dampV">0.70</span></div>
+   <div class="row"><label>Импульс</label><input id="extraImpulse" type="range" min="0" max="1" step="0.05" value="0.45"/><span id="extraImpulseV">0.45</span></div>
+  </details>
+
+  <details>
+   <summary>IK / рельеф</summary>
+   <div class="grid">
+    <label class="chip"><input id="ikOn" type="checkbox" checked/>IK</label>
+    <label class="chip"><input id="ikPred" type="checkbox" checked/>Predict</label>
+    <label class="chip"><input id="autoCal" type="checkbox" checked/>Auto-cal</label>
+    <label class="chip"><input id="ikViz" type="checkbox"/>COM</label>
+   </div>
+   <div class="row"><label>Tilt</label><input id="slMax" type="range" min="2" max="22" step="1" value="10"/><span id="vMax">10</span></div>
+   <div class="row"><label>Smooth</label><input id="slSmooth" type="range" min="0.5" max="3" step="0.1" value="1"/><span id="vSmooth">1.0</span></div>
+   <div class="btns">
+    <button id="btnBatchCalib" class="pri">Калибровать</button>
+    <button id="btnIkReset">Сброс ИК</button>
+    <button id="btnPredToggle">Predict: ON</button>
+    <button id="btnExportCalib">⬇</button>
+    <button id="btnImportCalib">⬆</button>
+   </div>
+   <input id="calibFile" type="file" accept=".json" style="display:none"/>
+   <div id="d_cst" style="font-size:10.5px;color:var(--dim);margin-top:6px"></div>
+   <div style="height:4px;background:var(--srf);border-radius:3px;overflow:hidden;margin-top:5px">
+    <div id="calBar" style="height:100%;width:0%;background:linear-gradient(90deg,var(--cy),var(--gr))"></div></div>
+  </details>
+
+ </div>
+</div>
+
+<div id="hint"><b>WASD</b> движение · <b>Shift</b> бег · <b>ЛКМ</b> бита/палка/тело</div>
+
+<!-- скрытые элементы, которые пишут модули (чтобы не падать) -->
+<div id="chainStatus"></div><div id="legStatus"></div><div id="lastlog"></div>
+<button id="btnExportCalib2" style="display:none"></button>
+<!-- невидимые readouts для 18-ik -->
+<div style="display:none">
+ <span id="d_ll"></span><span id="d_lr"></span><span id="d_an"></span><span id="d_pr"></span>
+ <span id="d_state"></span><span id="d_stab"></span><span id="d_hl"></span><span id="d_dy"></span>
+ <span id="d_com"></span><span id="d_comoff"></span><span id="d_pred"></span><span id="d_rg"></span>
+ <span id="vProfN"></span><span id="vSwing"></span><span id="vGnd"></span><span id="vHeel"></span>
+ <span id="vPitch"></span><span id="vTilt"></span><span id="vLat"></span><span id="vFwd"></span>
+ <span id="vStrafe"></span><span id="vCrouch"></span><span id="vPole"></span>
+ <button id="tg"></button>
+</div>
+
+<script src="js/01-config.js"></script>
+<script src="js/02-state.js"></script>
+<script src="js/03-utils.js"></script>
+<script src="js/04-world.js"></script>
+<script src="js/05-activations.js"></script>
+<script src="js/06-threats.js"></script>
+<script src="js/07-reactions.js"></script>
+<script src="js/08-master.js"></script>
+<script src="js/09-rm.js"></script>
+<script src="js/10-ragdoll.js"></script>
+<script src="js/11-kinematics.js"></script>
+<script src="js/12-walls.js"></script>
+<script src="js/13-fsm.js"></script>
+<script src="js/14-sync.js"></script>
+<script src="js/15-ui.js"></script>
+<script src="js/18-ik.js"></script>
+<script src="js/20-fall.js"></script>
+<script src="js/21-sword.js"></script>
+<script src="js/22-weapon.js"></script>
+<script src="js/17-tools.js"></script>
+<script src="js/16-main.js"></script>
+</body>
+</html>
